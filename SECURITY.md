@@ -21,3 +21,7 @@ few days.
   of version control (it is ignored by `.gitignore`).
 - `/chat` forwards prompts to the Ollama instance at `OLLAMA_BASE_URL`; point it
   only at an Ollama server you trust.
+- With `use_context`, retrieved chunks are sent to that server and returned to the
+  caller. Index only documents that every caller may read. The prompt tells the
+  model to ignore instructions inside the chunks, which reduces prompt injection
+  but does not prevent it.
