@@ -7,6 +7,7 @@ deterministic, so they are easy to test and to reuse across experiments.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 
 
@@ -49,6 +50,24 @@ def reciprocal_rank(retrieved: list[str], relevant: Iterable[str]) -> float:
         if cid in relevant_set:
             return 1.0 / index
     return 0.0
+
+
+def ndcg_at_k(retrieved: list[str], relevant: Iterable[str], k: int) -> float:
+    """Normalized discounted cumulative gain with binary relevance.
+
+    Rewards relevant results near the top; 1.0 means every relevant id that
+    fits in the top-k is ranked ahead of everything else.
+    """
+    relevant_set = set(relevant)
+    if not relevant_set:
+        return 0.0
+    dcg = sum(
+        1.0 / math.log2(rank + 1)
+        for rank, cid in enumerate(_top_k(retrieved, k), start=1)
+        if cid in relevant_set
+    )
+    ideal = sum(1.0 / math.log2(rank + 1) for rank in range(1, min(len(relevant_set), k) + 1))
+    return dcg / ideal
 
 
 def mean(values: list[float]) -> float:

@@ -5,11 +5,13 @@ from agent_platform.embeddings import HashingEmbedder
 from agent_platform.eval_metrics import (
     hit_at_k,
     mean,
+    ndcg_at_k,
     precision_at_k,
     recall_at_k,
     reciprocal_rank,
 )
 from agent_platform.eval_retrieval import evaluate, load_eval_cases
+from agent_platform.index_corpus import build_store
 from agent_platform.rag_ingest import build_chunk_records, load_documents
 from agent_platform.vector_store import LocalVectorStore, VectorRecord
 
@@ -77,3 +79,28 @@ def test_eval_set_labels_exist_in_sample_corpus() -> None:
     for case in load_eval_cases(eval_file):
         missing = set(case["relevant_chunk_ids"]) - chunk_ids
         assert not missing, f"{case['query']!r} references unknown chunk ids {missing}"
+
+
+def test_ndcg_at_k() -> None:
+    assert ndcg_at_k(["a", "b"], {"a", "b"}, 2) == 1.0
+    assert round(ndcg_at_k(["x", "a"], {"a"}, 2), 3) == 0.631
+    assert ndcg_at_k(["x", "a"], {"a"}, 1) == 0.0
+    # Only one relevant id fits in the top-1, so finding it is a perfect score.
+    assert ndcg_at_k(["a"], {"a", "b"}, 1) == 1.0
+    assert ndcg_at_k(["a"], set(), 1) == 0.0
+
+
+def test_hybrid_finds_every_labelled_answer_in_the_sample_corpus() -> None:
+    eval_file = REPO_ROOT / "evals" / "retrieval_eval.json"
+    build = json.loads(eval_file.read_text(encoding="utf-8"))["build"]
+    docs = load_documents(REPO_ROOT / build["input_dir"])
+    chunks = build_chunk_records(docs, chunk_size=build["chunk_size"], overlap=build["overlap"])
+    embedder = HashingEmbedder()
+    store = build_store(chunks, embedder)
+    cases = load_eval_cases(eval_file)
+
+    vector = evaluate(store, embedder, cases, k=3)
+    hybrid = evaluate(store, embedder, cases, k=3, mode="hybrid")
+
+    assert hybrid.hit_at_k == 1.0
+    assert hybrid.ndcg_at_k > vector.ndcg_at_k

@@ -26,7 +26,7 @@ import httpx
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
-def _tokenize(text: str) -> list[str]:
+def tokenize(text: str) -> list[str]:
     return _TOKEN_RE.findall(text.lower())
 
 
@@ -69,7 +69,7 @@ class HashingEmbedder:
 
     def embed_one(self, text: str) -> list[float]:
         vector = [0.0] * self.dim
-        for token in _tokenize(text):
+        for token in tokenize(text):
             vector[self._bucket(token)] += 1.0
         return _l2_normalize(vector)
 

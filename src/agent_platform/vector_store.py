@@ -54,6 +54,10 @@ class LocalVectorStore:
     def __len__(self) -> int:
         return len(self._records)
 
+    @property
+    def records(self) -> list[VectorRecord]:
+        return list(self._records)
+
     def add(self, records: list[VectorRecord]) -> None:
         if not records:
             return
