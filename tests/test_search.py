@@ -54,3 +54,21 @@ def test_search_rejects_empty_query() -> None:
     client = TestClient(main.app)
     response = client.post("/search", json={"query": "", "top_k": 3})
     assert response.status_code == 422
+
+
+def test_search_supports_keyword_and_hybrid_modes(monkeypatch) -> None:
+    embedder = HashingEmbedder(dim=128)
+    monkeypatch.setattr(main, "embedder", embedder)
+    monkeypatch.setattr(main, "vector_store", _build_store(embedder))
+
+    client = TestClient(main.app)
+    for mode in ("keyword", "hybrid"):
+        response = client.post("/search", json={"query": "sourdough", "top_k": 1, "mode": mode})
+        assert response.status_code == 200
+        assert [hit["chunk_id"] for hit in response.json()["hits"]] == ["a2"]
+
+
+def test_search_rejects_unknown_mode() -> None:
+    client = TestClient(main.app)
+    response = client.post("/search", json={"query": "x", "mode": "psychic"})
+    assert response.status_code == 422
